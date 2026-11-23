@@ -12,11 +12,9 @@ import 'package:ksrvnjord_main_app/src/features/dashboard/widgets/swan_divider.d
 import 'package:ksrvnjord_main_app/src/features/dashboard/widgets/vaarverbod_widget.dart';
 import 'package:ksrvnjord_main_app/src/features/events/widgets/coming_week_events_widget.dart';
 import 'package:ksrvnjord_main_app/src/features/notifications/widgets/notification_home_widget.dart';
-//import 'package:ksrvnjord_main_app/src/features/profiles/api/user_provider.dart';
-//import 'package:ksrvnjord_main_app/src/features/profiles/models/django_user.dart';
-//import 'package:ksrvnjord_main_app/src/features/profiles/models/user.dart';
 import 'package:ksrvnjord_main_app/src/features/profiles/widgets/my_profile_picture.dart';
 import 'package:ksrvnjord_main_app/src/features/shared/widgets/firebase_widget.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:styled_widget/styled_widget.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -26,131 +24,120 @@ class HomePage extends ConsumerStatefulWidget {
   createState() => _HomePageState();
 }
 
-class _HomePageState extends ConsumerState<HomePage> {
-  /*Future<void> _checkPhoneNumber() async {
-    final user = await ref.watch(currentUserProvider.future);
-    
-    debugPrint('=== USER DEBUG INFO ===');
-    debugPrint('User full name: ${user.fullName}');
-    debugPrint('User identifier: ${user.identifier}');
-    debugPrint('User isAdmin: ${user.isAdmin}');
-    debugPrint('User phonePrimary: ${user.phonePrimary}');
-    debugPrint('Django phonePrimary: ${user.django.contact.phonePrimary}');
-    debugPrint('======================');
+class _BestuursEvaluationForm extends StatefulWidget {
+  const _BestuursEvaluationForm({required this.onSubmit});
 
-    final phone = user.phonePrimary;
+  final Future<void> Function(String feedback) onSubmit;
 
-    if (phone == null || phone.isEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _showPhonePromptDialog(user);
-      });
+  @override
+  State<_BestuursEvaluationForm> createState() =>
+      _BestuursEvaluationFormState();
+}
+
+class _BestuursEvaluationFormState extends State<_BestuursEvaluationForm> {
+  final _controller = TextEditingController();
+  bool _isSubmitting = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() {
+      _isSubmitting = true;
+      _error = null;
+    });
+    try {
+      await widget.onSubmit(_controller.text.trim());
+    } catch (_) {
+      if (!mounted) {
+        setState(() {
+          _isSubmitting = false;
+          _error = "Fout bij het versturen van de feedback.";
+        });
+      }
     }
   }
 
-  void _showPhonePromptDialog(User user) {
-    final formKey = GlobalKey<FormState>();
-    final controller = TextEditingController();
-    bool isButtonEnabled = false;
-    Timer? debounce;
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text("Bestuursevaluatie"),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            enabled: _isSubmitting,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(hintText: "Jouw feedback"),
+          ),
+          if (_error != null)
+            Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ))
+        ],
+      ),
+      actions: [
+        FilledButton(
+          onPressed: (_isSubmitting || _controller.text.trim().isEmpty)
+              ? null
+              : _submit,
+          child: _isSubmitting
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : const Text("Versturen"),
+        )
+      ],
+    );
+  }
+}
 
-    showDialog(
+class _HomePageState extends ConsumerState<HomePage> {
+  static const _keyFeedbackGiven = 'bestuurs_evaluation_given';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _giveBestuurFeedback(),
+    );
+  }
+
+  Future<void> _giveBestuurFeedback() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    final feedbackGiven = prefs.getBool(_keyFeedbackGiven) ?? false;
+    if (!feedbackGiven || !mounted) {
+      return;
+    }
+
+    await showDialog<void>(
       context: context,
-      barrierDismissible: false, // user must fill it in
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setState) {
-            void onTextChanged(String value) {
-              // Cancel previous timer
-              debounce?.cancel();
-              if (formKey.currentState?.validate() ?? false) {
-                setState(() => isButtonEnabled = true);
+      barrierDismissible: false,
+      builder: (dialogContext) => PopScope(
+          canPop: false,
+          child: _BestuursEvaluationForm(
+            onSubmit: (feedback) async {
+              await _submitFeedback("Feedback");
+              await prefs.setBool(_keyFeedbackGiven, true);
+              if (dialogContext.mounted) {
+                Navigator.of(dialogContext).pop();
               }
+            },
+          )),
+    );
+  }
 
-              // Wait 800 ms after user stops typing
-              debounce = Timer(const Duration(milliseconds: 1000), () {
-                final valid = formKey.currentState?.validate() ?? false;
-                setState(() => isButtonEnabled = valid);
-              });
-            }
-
-            return AlertDialog(
-              title: const Text('Je nummer is niet bij ons bekend'),
-              content: Form(
-                key: formKey,
-                child: TextFormField(
-                  controller: controller,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Mobiel nummer',
-                    hintText: '06-12345678',
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+\- ]')),
-                  ],
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Vul mobiel nummer in';
-                    }
-                    if (value.length < 10 || value.length > 14) {
-                      return 'Vul geldig nummer in';
-                    }
-                    if (!RegExp(r'^[+0-9\- ]+$').hasMatch(value)) {
-                      return 'ongeldig nummer';
-                    }
-                    return null;
-                  },
-                  onChanged: onTextChanged,
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: isButtonEnabled
-                      ? () async {
-                          final formData = {
-                            'phonePrimary': controller.text,
-                          };
-
-                          // Update the user with the new data.
-                          user.django.updateWithPartialData(formData);
-
-                          // Update the user in the database.
-                          final success = await DjangoUser.updateByIdentifier(
-                              ref, user.django);
-
-                          if (success) {
-                            // ignore: use_build_context_synchronously
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Veranderingen opgeslagen!'),
-                                backgroundColor: Colors.green,
-                              ),
-                            );
-                          } else {
-                            // ignore: use_build_context_synchronously
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                    'Er is iets misgegaan. Probeer het later opnieuw.'),
-                                backgroundColor: Colors.red,
-                              ),
-                            );
-                          }
-                          if (context.mounted) {
-                            Navigator.of(context).pop();
-                          }
-                        }
-                      : null,
-                  child: const Text('Save'),
-                )
-              ],
-            );
-          },
-        );
-      },
-    ).then((_) {
-      debounce?.cancel();
-    });
-  }*/
+  Future<void> _submitFeedback(String feedback) async {
+    return;
+  }
 
   /// We only need to refresh providers that we don't listen to through a stream.
   Future<void> _refresh() async {
@@ -177,7 +164,6 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    //_checkPhoneNumber();
     const double elementVPadding = 16;
     const double elementHPadding = 8;
 
