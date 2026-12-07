@@ -51,6 +51,8 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
   bool maximumNumberOfAnswersIsVisible = false;
   bool formAnswersAreUntretractable = false;
   int? lastAddedContentId;
+  String? existingGroupId;
+  String? existingAuthorName;
 
   bool get _formHasUnfilledSingleChoiceQuestions {
     for (FirestoreFormQuestion question in questions.values) {
@@ -70,7 +72,9 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
     // Text fields
     formName.text = form.title;
     description.text = form.description ?? '';
-    author.text = form.authorName;
+    author.text = form.groupId ?? form.authorName;
+      existingGroupId = form.groupId;
+      existingAuthorName = form.authorName;         
 
     // Form metadata
     isDraft = form.isDraft;
@@ -268,6 +272,8 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
       _isLoading = true;
     });
     try {
+      final committeeName = currentUser.canCreateFormsFor[author.text] ??
+      (author.text == existingGroupId ? existingAuthorName : null);
       final result = await FormRepository.createOrUpdateForm(
         id: widget.existingFormId,
         form: FirestoreForm(
@@ -279,10 +285,8 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
           openUntilTimeStamp: Timestamp.fromDate(openUntil),
           description: description.text,
           authorId: currentUser.identifier.toString(),
-          authorName: currentUser.isAdmin
-              ? author.text
-              : currentUser.canCreateFormsFor[author.text]!,
-          groupId: currentUser.isAdmin ? null : author.text,
+          authorName: committeeName ?? author.text,
+          groupId: committeeName != null ? author.text : null,
           hasMaximumNumberOfAnswers: hasMaximumNumberOfAnswers,
           maximumNumberOfAnswers: maximumNumberOfAnswers ??
               100000, //Default value mimicing infinity
