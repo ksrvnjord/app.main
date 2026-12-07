@@ -43,11 +43,11 @@ extension FormQuestionTypeLabel on FormQuestionType {
   String get label {
     switch (this) {
       case FormQuestionType.text:
-        return 'Tekstveld';
+        return 'Open vraag';
       case FormQuestionType.singleChoice:
-        return 'Enkele keuze';
+        return 'Eén keuze';
       case FormQuestionType.multipleChoice:
-        return 'Selectievakjes';
+        return 'Meerdere keuzes';
       case FormQuestionType.image:
         return 'Afbeelding';
       case FormQuestionType.date:

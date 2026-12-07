@@ -50,6 +50,7 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
   int? maximumNumberOfAnswers;
   bool maximumNumberOfAnswersIsVisible = false;
   bool formAnswersAreUntretractable = false;
+  int? lastAddedContentId;
 
   bool get _formHasUnfilledSingleChoiceQuestions {
     for (FirestoreFormQuestion question in questions.values) {
@@ -194,6 +195,7 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
     setState(() {
       formContentObjectIds.add(question.id!);
       questions[question.id!] = question;
+      lastAddedContentId = question.id;
     });
   }
 
@@ -201,6 +203,7 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
     setState(() {
       formContentObjectIds.add(filler.id);
       fillers[filler.id] = filler;
+      lastAddedContentId = filler.id;
     });
   }
 
@@ -225,7 +228,7 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
     if (_formsHasNoQuestions) {
       // ignore: avoid-ignoring-return-values
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Formulier moet minimaal 1 vraag hebben.'),
+        content: Text('Form moet minimaal 1 vraag hebben.'),
         backgroundColor: Colors.red,
         duration: Duration(seconds: 3),
       ));
@@ -410,25 +413,39 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Maak een form aan')),
       body: body,
-      floatingActionButton: FloatingActionButton.extended(
-        tooltip: isDraft ? 'Als Draft Opslaan' : 'Definitief publiceren',
-        heroTag: 'submitForm',
-        onPressed: _isLoading ? null : () => handleSubmitForm(context, ref),
-        icon: _isLoading
-            ? const SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator.adaptive(
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                  strokeWidth: 2,
-                ),
-              )
-            : const Icon(Icons.send),
-        label: Text(_isLoading
-            ? 'Bezig...'
-            : isDraft
-                ? 'Als concept opslaan'
-                : 'Definitief publiceren'),
+      floatingActionButton: Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 10,
+        runSpacing: 12,
+        children: [
+          FloatingActionButton.extended(
+            backgroundColor: colorScheme.secondaryContainer,
+            heroTag: 'tutorialForm',
+            onPressed: () => context.pushNamed("Forms -> Form Manual"),
+            icon: const Icon(Icons.help_outline),
+            label: const Text('Handleiding'),
+          ),
+          FloatingActionButton.extended(
+            tooltip: isDraft ? 'Als Draft Opslaan' : 'Definitief publiceren',
+            heroTag: 'submitForm',
+            onPressed: _isLoading ? null : () => handleSubmitForm(context, ref),
+            icon: _isLoading
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator.adaptive(
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      strokeWidth: 2,
+                    ),
+                  )
+                : const Icon(Icons.send),
+            label: Text(_isLoading
+                ? 'Bezig...'
+                : isDraft
+                    ? 'Als concept opslaan'
+                    : 'Definitief publiceren'),
+          ),
+        ],
       ),
     );
   }
