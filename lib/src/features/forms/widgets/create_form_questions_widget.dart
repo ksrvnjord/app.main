@@ -24,18 +24,22 @@ class CreateFormQuestionsWidget extends ConsumerWidget {
       ...state.formContentObjectIds.asMap().entries.map((entry) {
         if (state.questions.containsKey(entry.value)) {
           return CreateFormQuestion(
+            key: ValueKey(entry.value),
             index: entry.key,
             question: state.questions[entry.value]!,
             questionId: entry.value,
             onChanged: () => state.updateState(),
             deleteQuestion: () => state.removeQuestion(entry.value),
+            autofocusOnCreate: entry.value == state.lastAddedContentId,
           );
         } else {
           return CreateFormFiller(
+            key: ValueKey(entry.value),
             index: entry.key,
             fillerNotifier:
                 state.fillers[entry.value]!, // FirestoreFormFillerNotifier
             deleteFiller: (int index) => state.removeFiller(entry.value),
+            autofocusOnCreate: entry.value == state.lastAddedContentId,
           );
         }
       }),

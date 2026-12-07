@@ -19,12 +19,29 @@ class CreateFormAuthorWidget extends ConsumerWidget {
               ? user.fullName
               : user.canCreateFormsFor.keys.firstOrNull ?? user.fullName;
         }
+        final validValues = <String>{
+    ...user.canCreateFormsFor.keys,
+    if (user.isAdmin) user.fullName,
+  };
+  final extraGroupId = state.existingGroupId;
+  final showExtraCommittee = user.isAdmin &&
+    extraGroupId != null &&
+    !user.canCreateFormsFor.containsKey(extraGroupId);
+  if (showExtraCommittee) validValues.add(extraGroupId);
+
+  final selected =
+    validValues.contains(state.author.text) ? state.author.text : null;
         return DropdownButtonFormField<String>(
-          value: state.author.text,
+          value: selected,
           decoration: const InputDecoration(labelText: 'Auteur'),
           items: [
             ...user.canCreateFormsFor.entries.map((entry) =>
                 DropdownMenuItem(value: entry.key, child: Text(entry.value))),
+            if (showExtraCommittee)                                   // ADD
+              DropdownMenuItem(
+                value: extraGroupId,
+                child: Text(state.existingAuthorName ?? extraGroupId),
+            ),
             if (user.isAdmin)
               DropdownMenuItem(
                 value: user.fullName,

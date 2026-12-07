@@ -12,11 +12,13 @@ class CreateFormFiller extends StatefulWidget {
     required this.index,
     required this.fillerNotifier,
     required this.deleteFiller,
+    this.autofocusOnCreate = false,
   });
 
   final int index;
   final FirestoreFormFillerNotifier fillerNotifier;
   final Function(int) deleteFiller;
+  final bool autofocusOnCreate;
 
   @override
   State<CreateFormFiller> createState() => _CreateFormFillerState();
@@ -25,6 +27,7 @@ class CreateFormFiller extends StatefulWidget {
 class _CreateFormFillerState extends State<CreateFormFiller> {
   late TextEditingController fillerTitleController;
   late TextEditingController fillerBodyController;
+  final titleFocus = FocusNode();
 
   FirestoreFormFillerNotifier get fillerNotifier => widget.fillerNotifier;
 
@@ -48,6 +51,11 @@ class _CreateFormFillerState extends State<CreateFormFiller> {
     });
 
     fillerNotifier.addListener(_onFillerChanged);
+    if (widget.autofocusOnCreate) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) titleFocus.requestFocus();
+      });
+    }
   }
 
   void _onFillerChanged() {
@@ -70,6 +78,7 @@ class _CreateFormFillerState extends State<CreateFormFiller> {
     fillerNotifier.removeListener(_onFillerChanged);
     fillerTitleController.dispose();
     fillerBodyController.dispose();
+    titleFocus.dispose();
     super.dispose();
   }
 
@@ -102,6 +111,7 @@ class _CreateFormFillerState extends State<CreateFormFiller> {
                         Expanded(
                           child: CreateFormFillerTitle(
                             controller: fillerTitleController,
+                            focusNode: titleFocus,
                           ),
                         ),
                         Container(

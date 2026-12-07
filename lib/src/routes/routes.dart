@@ -20,6 +20,7 @@ import 'package:ksrvnjord_main_app/src/features/authentication/pages/forgot_pass
 import 'package:ksrvnjord_main_app/src/features/authentication/pages/login_page.dart';
 import 'package:ksrvnjord_main_app/src/features/documents/pages/documents_main_page.dart';
 import 'package:ksrvnjord_main_app/src/features/forms/pages/create_form_page.dart';
+import 'package:ksrvnjord_main_app/src/features/forms/pages/form_manual_page.dart';
 import 'package:ksrvnjord_main_app/src/features/forms/pages/form_page.dart';
 import 'package:ksrvnjord_main_app/src/features/forms/pages/form_results_page.dart';
 import 'package:ksrvnjord_main_app/src/features/forms/pages/forms_page.dart';
@@ -299,6 +300,12 @@ abstract final // ignore: prefer-single-declaration-per-file
                       name: "Forms -> Create Form",
                     );
                   },
+                ),
+                // path: /forms/editor/manage/handleiding
+                _route(
+                  path: 'handleiding',
+                  name: "Forms -> Form Manual",
+                  child: const FormManualPage(),
                 ),
                 _route(
                   path: ':formId',
