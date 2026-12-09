@@ -73,8 +73,8 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
     formName.text = form.title;
     description.text = form.description ?? '';
     author.text = form.groupId ?? form.authorName;
-      existingGroupId = form.groupId;
-      existingAuthorName = form.authorName;         
+    existingGroupId = form.groupId;
+    existingAuthorName = form.authorName;
 
     // Form metadata
     isDraft = form.isDraft;
@@ -273,7 +273,7 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
     });
     try {
       final committeeName = currentUser.canCreateFormsFor[author.text] ??
-      (author.text == existingGroupId ? existingAuthorName : null);
+          (author.text == existingGroupId ? existingAuthorName : null);
       final result = await FormRepository.createOrUpdateForm(
         id: widget.existingFormId,
         form: FirestoreForm(
