@@ -1,7 +1,6 @@
 import 'dart:async';
-
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-//import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ksrvnjord_main_app/assets/images.dart';
@@ -53,7 +52,7 @@ class _BestuursEvaluationFormState extends State<_BestuursEvaluationForm> {
     try {
       await widget.onSubmit(_controller.text.trim());
     } catch (_) {
-      if (!mounted) {
+      if (mounted) {
         setState(() {
           _isSubmitting = false;
           _error = "Fout bij het versturen van de feedback.";
@@ -70,7 +69,8 @@ class _BestuursEvaluationFormState extends State<_BestuursEvaluationForm> {
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
-            enabled: _isSubmitting,
+            controller: _controller,
+            enabled: !_isSubmitting,
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(hintText: "Jouw feedback"),
           ),
@@ -112,9 +112,36 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   Future<void> _giveBestuurFeedback() async {
+    final String year;
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('config')
+          .doc('bestuurs_evaluation')
+          .get();
+      final data = snapshot.data();
+      if (data == null || !data['active']) {
+        debugPrint( "No config or not active");
+        return;
+      }
+      year = data['year'] as String;
+    } catch (e) {
+      debugPrint("Error: $e");
+      return;
+    }
+
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    final feedbackGiven = prefs.getBool(_keyFeedbackGiven) ?? false;
-    if (!feedbackGiven || !mounted) {
+    final key = '$_keyFeedbackGiven$year';
+    if (prefs.getBool(key) ?? false) {
+      return;
+    }
+
+    for (final k in prefs
+        .getKeys()
+        .where((k) => k.startsWith(_keyFeedbackGiven) && k != key)
+        .toList()) {
+      await prefs.remove(k);
+    }
+    if (!mounted) {
       return;
     }
 
@@ -125,8 +152,8 @@ class _HomePageState extends ConsumerState<HomePage> {
           canPop: false,
           child: _BestuursEvaluationForm(
             onSubmit: (feedback) async {
-              await _submitFeedback("Feedback");
-              await prefs.setBool(_keyFeedbackGiven, true);
+              await _submitFeedback(feedback, year);
+              await prefs.setBool(key, true);
               if (dialogContext.mounted) {
                 Navigator.of(dialogContext).pop();
               }
@@ -135,8 +162,11 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Future<void> _submitFeedback(String feedback) async {
-    return;
+  Future<void> _submitFeedback(String feedback, String year) async {
+    await FirebaseFirestore.instance.collection('bestuurs_evaluaties').add({
+      'year': year,
+      'feedback': feedback,
+    });
   }
 
   /// We only need to refresh providers that we don't listen to through a stream.
