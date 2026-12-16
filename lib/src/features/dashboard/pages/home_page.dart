@@ -120,7 +120,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           .get();
       final data = snapshot.data();
       if (data == null || !data['active']) {
-        debugPrint( "No config or not active");
+        debugPrint("No config or not active");
         return;
       }
       year = data['year'] as String;
