@@ -50,6 +50,9 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
   int? maximumNumberOfAnswers;
   bool maximumNumberOfAnswersIsVisible = false;
   bool formAnswersAreUntretractable = false;
+  int? lastAddedContentId;
+  String? existingGroupId;
+  String? existingAuthorName;
 
   bool get _formHasUnfilledSingleChoiceQuestions {
     for (FirestoreFormQuestion question in questions.values) {
@@ -69,11 +72,14 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
     // Text fields
     formName.text = form.title;
     description.text = form.description ?? '';
-    author.text = form.authorName;
+    author.text = form.groupId ?? form.authorName;
+    existingGroupId = form.groupId;
+    existingAuthorName = form.authorName;
 
     // Form metadata
     isDraft = form.isDraft;
-    isGroupSpecific = form.visibleForGroups.isNotEmpty;
+    isGroupSpecific = form.visibleForGroups.isNotEmpty ||
+        form.visibleForLichtingen.isNotEmpty;
     visibleForGroupNames = List.from(form.visibleForGroupNames);
     openUntil = form.openUntil;
 
@@ -194,6 +200,7 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
     setState(() {
       formContentObjectIds.add(question.id!);
       questions[question.id!] = question;
+      lastAddedContentId = question.id;
     });
   }
 
@@ -201,6 +208,7 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
     setState(() {
       formContentObjectIds.add(filler.id);
       fillers[filler.id] = filler;
+      lastAddedContentId = filler.id;
     });
   }
 
@@ -225,7 +233,7 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
     if (_formsHasNoQuestions) {
       // ignore: avoid-ignoring-return-values
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Formulier moet minimaal 1 vraag hebben.'),
+        content: Text('Form moet minimaal 1 vraag hebben.'),
         backgroundColor: Colors.red,
         duration: Duration(seconds: 3),
       ));
@@ -264,6 +272,8 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
       _isLoading = true;
     });
     try {
+      final committeeName = currentUser.canCreateFormsFor[author.text] ??
+          (author.text == existingGroupId ? existingAuthorName : null);
       final result = await FormRepository.createOrUpdateForm(
         id: widget.existingFormId,
         form: FirestoreForm(
@@ -275,10 +285,8 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
           openUntilTimeStamp: Timestamp.fromDate(openUntil),
           description: description.text,
           authorId: currentUser.identifier.toString(),
-          authorName: currentUser.isAdmin
-              ? author.text
-              : currentUser.canCreateFormsFor[author.text]!,
-          groupId: currentUser.isAdmin ? null : author.text,
+          authorName: committeeName ?? author.text,
+          groupId: committeeName != null ? author.text : null,
           hasMaximumNumberOfAnswers: hasMaximumNumberOfAnswers,
           maximumNumberOfAnswers: maximumNumberOfAnswers ??
               100000, //Default value mimicing infinity
@@ -286,6 +294,10 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
           isDraft: isDraft,
           visibleForGroupNames: visibleForGroupNames,
           visibleForGroups: await convertToIds(visibleForGroupNames),
+          visibleForLichtingen:
+              visibleForGroupNames.contains(GroupChoices.sjaarzen)
+                  ? [getNjordYear() % 100]
+                  : const [],
           formAnswersAreUnretractable: formAnswersAreUntretractable,
           isV2: true,
         ),
@@ -344,14 +356,8 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
               break;
             }
 
-          case GroupChoices.club8Plus ||
-                GroupChoices.topC4Plus ||
-                GroupChoices.sjaarzen:
+          case GroupChoices.club8Plus || GroupChoices.topC4Plus:
             {
-              if (groupString == GroupChoices.sjaarzen) {
-                groupString = "Lichting";
-              }
-
               final result = await GroupRepository.listGroups(
                 search: groupString,
                 year: getNjordYear(),
@@ -410,25 +416,39 @@ class CreateFormPageState extends ConsumerState<CreateFormPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Maak een form aan')),
       body: body,
-      floatingActionButton: FloatingActionButton.extended(
-        tooltip: isDraft ? 'Als Draft Opslaan' : 'Definitief publiceren',
-        heroTag: 'submitForm',
-        onPressed: _isLoading ? null : () => handleSubmitForm(context, ref),
-        icon: _isLoading
-            ? const SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator.adaptive(
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                  strokeWidth: 2,
-                ),
-              )
-            : const Icon(Icons.send),
-        label: Text(_isLoading
-            ? 'Bezig...'
-            : isDraft
-                ? 'Als concept opslaan'
-                : 'Definitief publiceren'),
+      floatingActionButton: Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 10,
+        runSpacing: 12,
+        children: [
+          FloatingActionButton.extended(
+            backgroundColor: colorScheme.secondaryContainer,
+            heroTag: 'tutorialForm',
+            onPressed: () => context.pushNamed("Forms -> Form Manual"),
+            icon: const Icon(Icons.help_outline),
+            label: const Text('Handleiding'),
+          ),
+          FloatingActionButton.extended(
+            tooltip: isDraft ? 'Als Draft Opslaan' : 'Definitief publiceren',
+            heroTag: 'submitForm',
+            onPressed: _isLoading ? null : () => handleSubmitForm(context, ref),
+            icon: _isLoading
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator.adaptive(
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      strokeWidth: 2,
+                    ),
+                  )
+                : const Icon(Icons.send),
+            label: Text(_isLoading
+                ? 'Bezig...'
+                : isDraft
+                    ? 'Als concept opslaan'
+                    : 'Definitief publiceren'),
+          ),
+        ],
       ),
     );
   }

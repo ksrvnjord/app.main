@@ -11,6 +11,7 @@ import 'package:ksrvnjord_main_app/src/features/admin/groups/manage_groups_page.
 import 'package:ksrvnjord_main_app/src/features/admin/groups/manage_sub_page.dart';
 import 'package:ksrvnjord_main_app/src/features/admin/groups/manage_verticals_page.dart';
 import 'package:ksrvnjord_main_app/src/features/admin/pages/admin_page.dart';
+import 'package:ksrvnjord_main_app/src/features/admin/taarten_blikken/manage_taarten_blikken_page.dart';
 import 'package:ksrvnjord_main_app/src/features/extra/coffee_manual_page.dart';
 import 'package:ksrvnjord_main_app/src/features/notifications/pages/create_push_notification_page.dart';
 import 'package:ksrvnjord_main_app/src/features/admin/vaarverbod/manage_vaarverbod_page.dart';
@@ -19,6 +20,7 @@ import 'package:ksrvnjord_main_app/src/features/authentication/pages/forgot_pass
 import 'package:ksrvnjord_main_app/src/features/authentication/pages/login_page.dart';
 import 'package:ksrvnjord_main_app/src/features/documents/pages/documents_main_page.dart';
 import 'package:ksrvnjord_main_app/src/features/forms/pages/create_form_page.dart';
+import 'package:ksrvnjord_main_app/src/features/forms/pages/form_manual_page.dart';
 import 'package:ksrvnjord_main_app/src/features/forms/pages/form_page.dart';
 import 'package:ksrvnjord_main_app/src/features/forms/pages/form_results_page.dart';
 import 'package:ksrvnjord_main_app/src/features/forms/pages/forms_page.dart';
@@ -298,6 +300,12 @@ abstract final // ignore: prefer-single-declaration-per-file
                       name: "Forms -> Create Form",
                     );
                   },
+                ),
+                // path: /forms/editor/manage/handleiding
+                _route(
+                  path: 'handleiding',
+                  name: "Forms -> Form Manual",
+                  child: const FormManualPage(),
                 ),
                 _route(
                   path: ':formId',
@@ -917,6 +925,14 @@ abstract final // ignore: prefer-single-declaration-per-file
               pageBuilder: (context, state) => _getPage(
                 child: const ManageVaarverbodPage(),
                 name: "Manage Vaarverbod",
+              ),
+            ),
+            _route(
+              path: "taarten-blikken",
+              name: "Manage Taarten Blikken",
+              pageBuilder: (context, state) => _getPage(
+                child: const ManageTaartenBlikkenPage(),
+                name: "Manage Taarten Blikken",
               ),
             ),
 
