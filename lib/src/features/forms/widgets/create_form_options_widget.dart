@@ -26,14 +26,15 @@ class CreateFormOptionsWidget extends ConsumerWidget {
               state.updateHasMaximumNumberOfAnswers(value);
             },
           ),
-          const Text('Maximum aantal antwoorden toestaan'),
+          const Text('Maximum aantal inzendingen'),
         ],
       ),
       if (state.hasMaximumNumberOfAnswers)
         TextFormField(
-          initialValue: state.maximumNumberOfAnswers.toString(),
+          autofocus: true,
+          initialValue: state.maximumNumberOfAnswers?.toString() ?? '',
           decoration: const InputDecoration(
-            labelText: 'Maximum aantal antwoorden',
+            labelText: 'Maximum aantal inzendingen',
           ),
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -56,7 +57,7 @@ class CreateFormOptionsWidget extends ConsumerWidget {
               state.updateMaximumNumberOfAnswersIsVisible(value);
             },
           ),
-          const Text('Maximum aantal antwoorden tonen in de app'),
+          const Text('Maximum aantal inzendingen tonen in de app'),
         ],
       ),
       SelectGroupWidget(),
@@ -84,7 +85,7 @@ class CreateFormOptionsWidget extends ConsumerWidget {
                     },
                     activeColor: user.isAdmin ? null : Colors.grey,
                   )),
-              const Text('Form is een concept'),
+              const Text('Formulier is een concept'),
             ],
           );
         },
