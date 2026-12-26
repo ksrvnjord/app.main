@@ -34,6 +34,7 @@ class FormManualPage extends StatelessWidget {
     FormManualSection('Publiceren', [
       "Je kunt er voor kiezen om de form als concept op te slaan, zodat je deze nog later kunt bewerken en publiceren. Je kunt dit doen door op de knop 'Als concept opslaan' te klikken.",
       "Als je klaar bent met het maken van de form, vink je het vakje 'Formulier is een concept' uit. De 'Als concept opslaan' knop wordt dan vervangen door de 'Definitief publiceren' knop. Door op deze knop te klikken wordt de form gepubliceerd.",
+      "De form kan ook gepubliceerd worden door in de 'Beheer Forms' pagina te klikken op de knop 'Hef Draftstatus op'.",
     ]),
   ];
 
@@ -41,7 +42,6 @@ class FormManualPage extends StatelessWidget {
   Widget build(BuildContext context) {
     const double pagePadding = 16.0;
     const double pageSpacing = 12.0;
-    final ColorScheme colors = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Form handleiding')),
