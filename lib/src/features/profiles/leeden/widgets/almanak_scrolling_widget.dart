@@ -46,7 +46,7 @@ class _AlmanakScrollingState extends ConsumerState<AlmanakScrollingWidget> {
       ...birthdayUsers,
       ...allUsers.where(
         (user) => !birthdayUsers.any(
-          (birthdayUser) => birthdayUser.id == user.id,
+          (birthdayUser) => birthdayUser.identifier == user.identifier,
         ),
       ),
     ]; // list the users with the birthday people first and dont duplicate

@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
 class CreateFormFillerTitle extends StatelessWidget {
-  const CreateFormFillerTitle({super.key, required this.controller});
+  const CreateFormFillerTitle(
+      {super.key, required this.controller, this.focusNode});
 
   final TextEditingController controller;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
     return TextFormField(
+      focusNode: focusNode,
       validator: (value) => (value == null || value.isEmpty)
           ? 'Titelveld kan niet leeg zijn!'
           : null,

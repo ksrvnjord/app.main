@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:ksrvnjord_main_app/src/features/forms/api/all_form_answers_provider.dart';
-import 'package:ksrvnjord_main_app/src/features/forms/api/form_answer_image_provider.dart';
+import 'package:ksrvnjord_main_app/src/features/authentication/model/providers/firebase_auth_user_provider.dart';
 import 'package:ksrvnjord_main_app/src/features/forms/api/forms_provider.dart';
 import 'package:ksrvnjord_main_app/src/features/forms/model/firestore_form.dart';
 import 'package:ksrvnjord_main_app/src/features/forms/model/firestore_form_question.dart';
@@ -74,7 +74,6 @@ class FormResultsPageState extends ConsumerState<FormResultsPage> {
       final answerDocs = answersSnapshot.docs;
       final form = formSnapshot.data()!;
       final answers = answerDocs.map((doc) => doc.data()).toList();
-
       // Choose question list based on version
       final questions =
           form.isV2 ? form.questionsMap.values.toList() : form.questions;
@@ -438,13 +437,91 @@ class FormResultsPageState extends ConsumerState<FormResultsPage> {
     }
   }
 
+  void _showIndividualAnswers(
+    BuildContext context,
+    FormAnswer answer,
+    FirestoreForm? form,
+    String respondentName,
+  ) {
+    final answerWidgets = answer.answers.map<Widget>((entry) {
+      String questionTitle;
+      String answerText;
+
+      if (form != null && form.isV2) {
+        final matchingQuestions = form.questionsMap.values.where(
+          (question) => question.id.toString() == entry.questionId.toString(),
+        );
+        questionTitle = matchingQuestions.isNotEmpty
+            ? matchingQuestions.first.title
+            : 'Vraag ${entry.questionId}';
+        answerText = entry.answerList?.join(', ') ?? '';
+      } else {
+        questionTitle = entry.questionTitle?.isNotEmpty == true
+            ? entry.questionTitle!
+            : 'Vraag ${entry.questionId}';
+        answerText = entry.answer?.toString() ?? '';
+      }
+
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(questionTitle, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+            SelectableText(
+              answerText.isEmpty ? 'Geen antwoord' : answerText,
+            ),
+          ],
+        ),
+      );
+    }).toList();
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Antwoorden van $respondentName'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: answerWidgets.isEmpty
+                  ? [const Text('Er zijn geen antwoorden opgeslagen.')]
+                  : answerWidgets,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Sluiten'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final completedAnswersVal =
         ref.watch(allCompletedAnswersProvider(widget.formId));
     final formVal = ref
         .watch(formProvider(FirestoreForm.firestoreConvert.doc(widget.formId)));
+    final currentUser = ref.watch(currentUserProvider).value;
+    final authUser = ref.watch(firebaseAuthUserProvider).value;
 
+    final formData = formVal.value?.data();
+
+    final isBestuur = currentUser?.isBestuur ?? false;
+    final isAppCo = currentUser?.isAppCo ?? false;
+
+    final isAuthor = authUser != null &&
+        formData != null &&
+        formData.authorId == authUser.uid;
+
+    final canViewAnswers = isBestuur || isAuthor || isAppCo;
     return [
       Scaffold(
           appBar: AppBar(
@@ -474,36 +551,57 @@ class FormResultsPageState extends ConsumerState<FormResultsPage> {
                         final userVal = ref.watch(userProvider(userId));
 
                         return ListTile(
-                          title: userVal.when(
-                            data: (user) => Text(user.fullName),
-                            error: (error, stack) {
-                              FirebaseCrashlytics.instance
-                                  .recordError(error, stack);
-                              return Center(
-                                child: ErrorTextWidget(
-                                  errorMessage: error.toString(),
+                            title: userVal.when(
+                              data: (user) => Text(user.fullName),
+                              error: (error, stack) {
+                                FirebaseCrashlytics.instance
+                                    .recordError(error, stack);
+                                return Center(
+                                  child: ErrorTextWidget(
+                                    errorMessage: error.toString(),
+                                  ),
+                                );
+                              },
+                              loading: () => Align(
+                                alignment: Alignment.centerLeft,
+                                child: Row(
+                                  children: [
+                                    Text(userId),
+                                    const SizedBox(width: 8),
+                                    const SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: CircularProgressIndicator
+                                            .adaptive()),
+                                  ],
                                 ),
-                              );
-                            },
-                            loading: () => Align(
-                              alignment: Alignment.centerLeft,
-                              child: Row(
-                                children: [
-                                  Text(userId),
-                                  const SizedBox(width: 8),
-                                  const SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child:
-                                          CircularProgressIndicator.adaptive()),
-                                ],
                               ),
                             ),
-                          ),
-                          subtitle: Text(
-                            "Geantwoord op ${dateFormat.format(answer.answeredAt.toDate())}",
-                          ),
-                        );
+                            subtitle: Text(
+                              "Geantwoord op ${dateFormat.format(answer.answeredAt.toDate())}",
+                            ),
+                            trailing: canViewAnswers
+                                ? IconButton(
+                                    tooltip: 'Antwoorden inzien',
+                                    icon: const Icon(Icons.visibility_outlined),
+                                    onPressed: () {
+                                      final form = formVal.maybeWhen(
+                                        data: (snapshot) => snapshot.data(),
+                                        orElse: () => null,
+                                      );
+                                      final respondentName = userVal.maybeWhen(
+                                        data: (user) => user.fullName,
+                                        orElse: () => userId,
+                                      );
+                                      _showIndividualAnswers(
+                                        context,
+                                        answer,
+                                        form,
+                                        respondentName,
+                                      );
+                                    },
+                                  )
+                                : null);
                       },
                       itemCount: answers.docs.length,
                     );
@@ -519,53 +617,32 @@ class FormResultsPageState extends ConsumerState<FormResultsPage> {
           floatingActionButton: formVal.maybeWhen(
             data: (formSnapshot) {
               final formData = formSnapshot.data()!;
-              final hasImageQuestions = _formContainsImageQuestion(formData);
               return completedAnswersVal.maybeWhen(
-                data: (answersSnapshot) =>
-                    Column(mainAxisSize: MainAxisSize.min, children: [
-                  FloatingActionButton.extended(
-                    tooltip: 'Exporteer antwoorden naar CSV',
-                    heroTag: 'downloadCSV',
-                    onPressed: () => formData.isV2
-                        ? _handleDownloadButtonTap(
-                            context: context,
-                            ref: ref,
-                            answersSnapshot: answersSnapshot,
-                            formSnapshot: formSnapshot,
-                          )
-                        : _handleDownloadButtonTapDeprecated(
-                            context: context,
-                            ref: ref,
-                            answersSnapshot: answersSnapshot,
-                            formSnapshot: formSnapshot,
-                          ),
-                    icon: const Icon(Icons.download),
-                    label: const Text('Exporteer antwoorden naar CSV'),
-                  ),
-                  if (hasImageQuestions) ...[
-                    const SizedBox(
-                        height: 16), // Add some spacing between the buttons
+                data: (answersSnapshot) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
                     FloatingActionButton.extended(
-                      tooltip: 'Download Bijbehorende Foto\'s',
-                      heroTag: 'downloadImages',
-                      onPressed: () {
-                        if (kIsWeb) {
-                          downloadAllFormImageAnswers(widget.formId);
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Deze functie is alleen beschikbaar op de webversie van de app.',
-                              ),
+                      tooltip: 'Exporteer antwoorden naar CSV',
+                      heroTag: 'downloadCSV',
+                      onPressed: () => formData.isV2
+                          ? _handleDownloadButtonTap(
+                              context: context,
+                              ref: ref,
+                              answersSnapshot: answersSnapshot,
+                              formSnapshot: formSnapshot,
+                            )
+                          : _handleDownloadButtonTapDeprecated(
+                              context: context,
+                              ref: ref,
+                              answersSnapshot: answersSnapshot,
+                              formSnapshot: formSnapshot,
                             ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.image),
-                      label: const Text('Download Bijbehorende Foto\'s'),
+                      icon: const Icon(Icons.download),
+                      label: const Text('Exporteer antwoorden naar CSV'),
                     ),
                   ],
-                ]),
+                ),
                 orElse: () => null,
               );
             },

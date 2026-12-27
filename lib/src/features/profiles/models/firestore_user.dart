@@ -52,7 +52,8 @@ class FirestoreUser {
         '23292',
         '23207',
         '23226',
-        '25141'
+        '25141',
+        '25163'
       ].contains(identifier); // Used for testing purposes and AppCo rights.
   bool get isBestuur =>
       bestuursFunctie != null; // Used to give bestuur more rights in-app.

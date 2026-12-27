@@ -5,7 +5,7 @@ import 'package:ksrvnjord_main_app/src/features/forms/widgets/create_form_move_a
 import 'package:ksrvnjord_main_app/src/features/profiles/api/njord_year.dart';
 import 'package:styled_widget/styled_widget.dart';
 
-class CreateFormQuestion extends ConsumerWidget {
+class CreateFormQuestion extends ConsumerStatefulWidget {
   const CreateFormQuestion({
     super.key,
     required this.index,
@@ -13,6 +13,7 @@ class CreateFormQuestion extends ConsumerWidget {
     required this.questionId,
     required this.onChanged,
     required this.deleteQuestion,
+    this.autofocusOnCreate = false,
   });
 
   // The position of the question in the form
@@ -23,6 +24,32 @@ class CreateFormQuestion extends ConsumerWidget {
   final VoidCallback onChanged;
   // ignore: prefer-correct-callback-field-name, prefer-explicit-parameter-names
   final Function() deleteQuestion;
+  final bool autofocusOnCreate;
+
+  @override
+  ConsumerState<CreateFormQuestion> createState() => _CreateFormQuestionState();
+}
+
+class _CreateFormQuestionState extends ConsumerState<CreateFormQuestion> {
+  final questionFocus = FocusNode();
+  final newOptionFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autofocusOnCreate) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) questionFocus.requestFocus();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    questionFocus.dispose();
+    newOptionFocus.dispose();
+    super.dispose();
+  }
 
   Widget _datePicker({
     required BuildContext context,
@@ -62,7 +89,7 @@ class CreateFormQuestion extends ConsumerWidget {
               } else {
                 question.endDate = selectedDate;
               }
-              onChanged();
+              widget.onChanged();
             }
           },
           child: Text(
@@ -97,6 +124,9 @@ class CreateFormQuestion extends ConsumerWidget {
                   const SizedBox(width: 32),
                   Expanded(
                     child: TextFormField(
+                      focusNode: optionIndex == (q.options!.length - 1) // ADD
+                          ? newOptionFocus
+                          : null,
                       controller: option,
                       decoration: InputDecoration(
                         labelText: 'Optie ${optionIndex + 1}',
@@ -137,7 +167,13 @@ class CreateFormQuestion extends ConsumerWidget {
             const SizedBox(height: 16),
           ElevatedButton(
             // ignore: avoid-non-null-assertion, avoid-collection-mutating-methods
-            onPressed: () => {q.options!.add(''), onChange()},
+            onPressed: () {
+              q.options!.add('');
+              onChange();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) newOptionFocus.requestFocus();
+              });
+            },
             child: const Text('Voeg een optie toe'),
           ),
         ].toColumn();
@@ -182,9 +218,9 @@ class CreateFormQuestion extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     TextEditingController? questionController =
-        TextEditingController(text: question.title);
+        TextEditingController(text: widget.question.title);
 
     return Row(
       children: [
@@ -200,29 +236,41 @@ class CreateFormQuestion extends ConsumerWidget {
             child: Column(
               children: [
                 [
-                  DropdownButton<FormQuestionType>(
-                    items: FormQuestionType.values
-                        .where((type) => type != FormQuestionType.unsupported)
-                        .map<DropdownMenuItem<FormQuestionType>>(
-                      (FormQuestionType value) {
-                        return DropdownMenuItem<FormQuestionType>(
-                          value: value,
-                          child: Row(
-                            children: [
-                              Icon(value.icon, size: 20),
-                              const SizedBox(width: 8),
-                              Text(value.label),
-                            ],
-                          ),
-                        );
+                  Expanded(
+                    child: DropdownButton<FormQuestionType>(
+                      isExpanded: true,
+                      items: FormQuestionType.values
+                          .where((type) => type != FormQuestionType.unsupported)
+                          .map<DropdownMenuItem<FormQuestionType>>(
+                        (FormQuestionType value) {
+                          return DropdownMenuItem<FormQuestionType>(
+                            value: value,
+                            child: Row(
+                              children: [
+                                Icon(value.icon, size: 20),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    value.label,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ).toList(),
+                      value: widget.question.type,
+                      onChanged: (FormQuestionType? newValue) {
+                        widget.question.type = newValue ?? widget.question.type;
+                        widget.onChanged();
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) questionFocus.requestFocus();
+                        });
                       },
-                    ).toList(),
-                    value: question.type,
-                    onChanged: (FormQuestionType? newValue) {
-                      question.type = newValue ?? question.type;
-                      onChanged();
-                    },
+                    ),
                   ),
+                  const SizedBox(width: 16),
                   [
                     const Text(
                       'Verplicht',
@@ -230,29 +278,32 @@ class CreateFormQuestion extends ConsumerWidget {
                           TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                     ),
                     Checkbox.adaptive(
-                      value: question.isRequired,
+                      value: widget.question.isRequired,
                       onChanged: (bool? value) {
-                        question.isRequired = value ?? false;
-                        onChanged();
+                        widget.question.isRequired = value ?? false;
+                        widget.onChanged();
                       },
                     )
                   ].toRow(),
                 ].toRow(mainAxisAlignment: MainAxisAlignment.spaceBetween),
                 TextFormField(
+                  focusNode: questionFocus,
                   controller: questionController,
-                  decoration: InputDecoration(labelText: 'Vraag ${index + 1}'),
-                  onChanged: (String value) => question.title = value,
+                  decoration:
+                      InputDecoration(labelText: 'Vraag ${widget.index + 1}'),
+                  onChanged: (String value) => widget.question.title = value,
                   validator: (value) => (value == null || value.isEmpty)
                       ? 'Geef een naam op voor de vraag.'
                       : null,
                 ),
-                _buildQuestionExtras(question, onChanged, context),
+                _buildQuestionExtras(
+                    widget.question, widget.onChanged, context),
                 Align(
                   alignment: Alignment.centerRight,
                   child: Container(
                     margin: const EdgeInsets.only(top: 16),
                     child: ElevatedButton(
-                      onPressed: () => deleteQuestion(),
+                      onPressed: () => widget.deleteQuestion(),
                       child: const Text("Verwijder vraag"),
                     ),
                   ),
@@ -262,7 +313,8 @@ class CreateFormQuestion extends ConsumerWidget {
           ),
         ),
         CreateFormMoveArrows(
-            index: index, contentIndex: questionId), // This is fine now
+            index: widget.index,
+            contentIndex: widget.questionId), // This is fine now
       ],
     );
   }
