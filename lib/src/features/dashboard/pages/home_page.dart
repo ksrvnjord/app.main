@@ -15,6 +15,10 @@ import 'package:ksrvnjord_main_app/src/features/profiles/widgets/my_profile_pict
 import 'package:ksrvnjord_main_app/src/features/shared/widgets/firebase_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:styled_widget/styled_widget.dart';
+import 'package:flutter_rating_bar/flutter_rating_bar.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:ksrvnjord_main_app/assets/svgs.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -24,9 +28,10 @@ class HomePage extends ConsumerStatefulWidget {
 }
 
 class _BestuursEvaluationForm extends StatefulWidget {
-  const _BestuursEvaluationForm({required this.onSubmit});
+  const _BestuursEvaluationForm({required this.onSubmit, this.formUrl});
 
-  final Future<void> Function(String feedback) onSubmit;
+  final Future<void> Function(String feedback, double rating) onSubmit;
+  final String? formUrl;
 
   @override
   State<_BestuursEvaluationForm> createState() =>
@@ -36,7 +41,9 @@ class _BestuursEvaluationForm extends StatefulWidget {
 class _BestuursEvaluationFormState extends State<_BestuursEvaluationForm> {
   final _controller = TextEditingController();
   bool _isSubmitting = false;
+  bool _submitted = false;
   String? _error;
+  double _rating = 0;
 
   @override
   void dispose() {
@@ -50,7 +57,13 @@ class _BestuursEvaluationFormState extends State<_BestuursEvaluationForm> {
       _error = null;
     });
     try {
-      await widget.onSubmit(_controller.text.trim());
+      await widget.onSubmit(_controller.text.trim(), _rating);
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+          _submitted = true;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -61,33 +74,176 @@ class _BestuursEvaluationFormState extends State<_BestuursEvaluationForm> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Future<void> _openForm() async {
+    try {
+      final canOpenLink = await launchUrl(
+        Uri.parse(widget.formUrl!),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!canOpenLink && mounted) {
+        setState(() => _error = "ERROR: De link is ongeldig");
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = "ERROR: De link kon niet geopend worden");
+      }
+    }
+  }
+
+  Widget _buildRedirectPage(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isValidLink = widget.formUrl != null && widget.formUrl!.isNotEmpty;
+
     return AlertDialog(
-      title: Text("Bestuursevaluatie"),
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      icon: SvgPicture.asset(
+        Svgs.swanWhite,
+        width: 40,
+        height: 40,
+        colorFilter: ColorFilter.mode(scheme.primary, BlendMode.srcIn),
+      ),
+      title: Text("Bedankt voor je feedback"),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(
-            controller: _controller,
-            enabled: !_isSubmitting,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(hintText: "Jouw feedback"),
+          Text(
+            "Je evaluatie is anoniem verstuurd.",
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium,
           ),
+          if (isValidLink) ...[
+            const SizedBox(height: 12),
+            Text(
+              "Vond je dit nu interessant? Klik op de onderstaande knop om de volledige bestuursevaluatie in te vullen.",
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium,
+            ),
+          ],
           if (_error != null)
             Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ))
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_error!, style: TextStyle(color: scheme.error)),
+            ),
         ],
       ),
       actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text("Sluiten"),
+        ),
+        if (isValidLink)
+          FilledButton.icon(
+            onPressed: _openForm,
+            icon: const Icon(Icons.open_in_new, size: 18),
+            label: const Text("Naar de officiële evaluatie"),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_submitted) {
+      return _buildRedirectPage(context);
+    }
+
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final canSubmit = !_isSubmitting && _rating >= 1;
+
+    const double swanSize = 26;
+
+    Widget swan(Color color) => SvgPicture.asset(
+          Svgs.swanWhite,
+          width: swanSize,
+          height: swanSize,
+          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+        );
+
+    Widget halfSwan(Color filled, Color empty) => SizedBox(
+        width: swanSize,
+        height: swanSize,
+        child: Stack(
+          children: [
+            swan(empty),
+            ClipRect(
+                child: Align(
+              alignment: Alignment.centerLeft,
+              widthFactor: 0.5,
+              child: swan(filled),
+            ))
+          ],
+        ));
+
+    return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      title: Text("Anonieme bestuursevaluatie"),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              "Geef het huidige bestuursbeleid een cijfer van 1-10",
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: 20),
+            Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: RatingBar(
+                  allowHalfRating: true,
+                  minRating: 1,
+                  itemCount: 10,
+                  itemSize: swanSize,
+                  glow: false,
+                  updateOnDrag: true,
+                  ignoreGestures: _isSubmitting,
+                  itemPadding: const EdgeInsets.symmetric(horizontal: 2),
+                  ratingWidget: RatingWidget(
+                    empty: swan(scheme.outlineVariant),
+                    half: halfSwan(scheme.primary, scheme.outlineVariant),
+                    full: swan(scheme.primary),
+                  ),
+                  onRatingUpdate: (rating) => setState(() => _rating = rating),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Center(
+                child: Text(
+              _rating < 1 ? "Tik op een zwaan" : "$_rating",
+              style: theme.textTheme.titleMedium,
+            )),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _controller,
+              enabled: !_isSubmitting,
+              maxLength: 1726,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                hintText: "Toelichting (optioneel)",
+                alignLabelWithHint: true,
+                border: OutlineInputBorder(),
+              ),
+            ),
+            if (_error != null)
+              Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(color: scheme.error),
+                  ))
+          ],
+        ),
+      ),
+      actions: [
         FilledButton(
-          onPressed: (_isSubmitting || _controller.text.trim().isEmpty)
-              ? null
-              : _submit,
+          onPressed: canSubmit ? _submit : null,
           child: _isSubmitting
               ? const SizedBox(
                   width: 16,
@@ -113,6 +269,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Future<void> _giveBestuurFeedback() async {
     final String year;
+    final String? formUrl;
     try {
       final snapshot = await FirebaseFirestore.instance
           .collection('config')
@@ -124,6 +281,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         return;
       }
       year = data['year'] as String;
+      formUrl = data['formUrl'] as String?;
     } catch (e) {
       debugPrint("Error: $e");
       return;
@@ -151,20 +309,20 @@ class _HomePageState extends ConsumerState<HomePage> {
       builder: (dialogContext) => PopScope(
           canPop: false,
           child: _BestuursEvaluationForm(
-            onSubmit: (feedback) async {
-              await _submitFeedback(feedback, year);
+            formUrl: formUrl,
+            onSubmit: (feedback, rating) async {
+              await _submitFeedback(feedback, year, rating);
               await prefs.setBool(key, true);
-              if (dialogContext.mounted) {
-                Navigator.of(dialogContext).pop();
-              }
             },
           )),
     );
   }
 
-  Future<void> _submitFeedback(String feedback, String year) async {
+  Future<void> _submitFeedback(
+      String feedback, String year, double rating) async {
     await FirebaseFirestore.instance.collection('bestuurs_evaluaties').add({
       'year': year,
+      'rating': rating,
       'feedback': feedback,
     });
   }
