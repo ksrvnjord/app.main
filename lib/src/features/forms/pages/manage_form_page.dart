@@ -53,9 +53,7 @@ class ManageFormPage extends ConsumerWidget {
                   children: [
                       DataTextListTile(
                           name: "Form naam", value: formData.title),
-                      if (isAdmin &&
-                          formData.openUntil.isAfter(
-                              DateTime.now().subtract(const Duration(days: 7))))
+                      if (isAdmin)
                         EditFormDateTimeWidget(
                           docRef: formSnapshot.reference,
                           name: 'Open tot',
