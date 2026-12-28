@@ -39,6 +39,7 @@ class FormResultsPage extends ConsumerStatefulWidget {
 class FormResultsPageState extends ConsumerState<FormResultsPage> {
   bool _isLoading = false;
   int _progressCounter = 0;
+  int _exportTotal = 0;
 
   /// Returns the answer for a specific question in a form.
   ///
@@ -71,9 +72,12 @@ class FormResultsPageState extends ConsumerState<FormResultsPage> {
         });
       }
 
-      final answerDocs = answersSnapshot.docs;
       final form = formSnapshot.data()!;
-      final answers = answerDocs.map((doc) => doc.data()).toList();
+      final answers = _answersToExport(answersSnapshot, form);
+      if (mounted) {
+        setState(() => _exportTotal = answers.length);
+      }
+
       // Choose question list based on version
       final questions =
           form.isV2 ? form.questionsMap.values.toList() : form.questions;
@@ -155,6 +159,16 @@ class FormResultsPageState extends ConsumerState<FormResultsPage> {
     }
   }
 
+  List<FormAnswer> _answersToExport(
+      QuerySnapshot<FormAnswer> snapshot, FirestoreForm form) {
+    final answers = snapshot.docs.map((doc) => doc.data());
+    return form.formAnswersAreUnretractable
+        ? answers
+            .where((answer) => answer.definitiveAnswerHasBeenGiven)
+            .toList()
+        : answers.toList();
+  }
+
   void _handleDownloadButtonTap({
     required BuildContext context,
     required WidgetRef ref,
@@ -171,9 +185,11 @@ class FormResultsPageState extends ConsumerState<FormResultsPage> {
         });
       }
 
-      final answerDocs = answersSnapshot.docs;
       final form = formSnapshot.data()!;
-      final answers = answerDocs.map((doc) => doc.data()).toList();
+      final answers = _answersToExport(answersSnapshot, form);
+      if (mounted) {
+        setState(() => _exportTotal = answers.length);
+      }
 
       // Choose question list based on version
       final questions = form.questionsMap.values.toList();
@@ -513,6 +529,10 @@ class FormResultsPageState extends ConsumerState<FormResultsPage> {
     final authUser = ref.watch(firebaseAuthUserProvider).value;
 
     final formData = formVal.value?.data();
+    final snapshot = completedAnswersVal.value;
+    final visibleAnswers = snapshot != null && formData != null
+        ? _answersToExport(snapshot, formData)
+        : null;
 
     final isBestuur = currentUser?.isBestuur ?? false;
     final isAppCo = currentUser?.isAppCo ?? false;
@@ -525,24 +545,25 @@ class FormResultsPageState extends ConsumerState<FormResultsPage> {
     return [
       Scaffold(
           appBar: AppBar(
-            title: Text('Volledige Reacties (${completedAnswersVal.maybeWhen(
-              data: (answers) => "${answers.size}",
-              orElse: () => "",
-            )})'),
+            title: Text('Volledige Reacties (${visibleAnswers?.length ?? ""})'),
           ),
           body: completedAnswersVal.when(
-            data: (answers) {
-              return answers.size == 0
+            data: (_) {
+              if (visibleAnswers == null) {
+                return formVal.hasError
+                    ? ErrorTextWidget(errorMessage: formVal.error.toString())
+                    : const Center(child: CircularProgressIndicator.adaptive());
+              }
+              return visibleAnswers.isEmpty
                   ? const Center(
                       child: Text(
-                        'Er zijn nog geen (volledige ingevulde) reacties op deze form',
-                      ),
+                          "Er zijn nog geen (volledig ingevulde) reacties op deze form"),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.only(bottom: 80),
                       itemBuilder: (innerContext, index) {
                         // ignore: avoid-unsafe-collection-methods
-                        final answer = answers.docs[index].data();
+                        final answer = visibleAnswers[index];
 
                         final dateFormat = DateFormat('dd-MM-yyyy HH:mm');
 
@@ -603,8 +624,7 @@ class FormResultsPageState extends ConsumerState<FormResultsPage> {
                                   )
                                 : null);
                       },
-                      itemCount: answers.docs.length,
-                    );
+                      itemCount: visibleAnswers.length);
             },
             error: (error, stackTrace) {
               return Center(
@@ -662,7 +682,7 @@ class FormResultsPageState extends ConsumerState<FormResultsPage> {
                   alignment: Alignment.center,
                   width: double.infinity,
                   child: Text(
-                    "Bezig met exporteren van ($_progressCounter/${completedAnswersVal.value?.size ?? "0"}) antwoorden",
+                    "Bezig met exporteren van ($_progressCounter/$_exportTotal) antwoorden",
                     style: Theme.of(context)
                         .textTheme
                         .bodyMedium

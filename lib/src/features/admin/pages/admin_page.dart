@@ -113,10 +113,10 @@ class AdminPage extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.person),
                 title: const Text("Beheer Leeden"),
-                trailing: const Text("Heimdall"),
+                trailing: const Text("Retool"),
                 visualDensity: VisualDensity.standard,
                 onTap: () => unawaited(launchUrl(Uri.parse(
-                  "https://heimdall.njord.nl/admin/users",
+                  "https://ksrvnjord.retool.com/apps/85a094d0-d671-11ee-aa3d-5f0949f5ce1d/Vereniging%20Management/Ledenadministratie",
                 ))),
               ),
               ListTile(
@@ -145,9 +145,9 @@ class AdminPage extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.calendar_today),
                 title: const Text("Maak (herhalende) Afschrijving"),
-                trailing: const Text("Heimdall"),
+                trailing: const Text("Retool"),
                 onTap: () => unawaited(launchUrl(Uri.parse(
-                  "https://heimdall.njord.nl/admin/rowing/reservations/new",
+                  "https://ksrvnjord.retool.com/apps/bb3bc4e4-9c41-11ee-83d3-5b72b30c304d/Vereniging%20Management/Afschrijfsysteem%20-%20Afschrijvingen%20(Lees%2C%20verwijder)",
                 ))),
               ),
               ListTile(
@@ -167,14 +167,6 @@ class AdminPage extends StatelessWidget {
                 onTap: () => unawaited(launchUrl(Uri.parse(
                   "https://ksrvnjord.retool.com/apps/406a9678-8a53-11ee-8a54-d3ac821edb1c/Afschrijfsysteem%20-%20Objecten%20CRUD",
                 ))),
-              ),
-              const ListTile(
-                leading: Icon(Icons.perm_identity, color: Colors.grey),
-                title: Text(
-                  'Beheer permissies (Wordt nog aan gewerkt)',
-                  style: TextStyle(color: Colors.grey),
-                ),
-                enabled: false,
               ),
             ],
           ).paddingDirectional(vertical: sectionVPadding),

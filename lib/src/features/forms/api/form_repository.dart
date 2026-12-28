@@ -242,7 +242,7 @@ class FormRepository {
     }
 
     final isCompleted =
-        checkIfFormIsCompleted(form: form, formAnswers: formAnswers);
+        checkIfFormIsCompletedDeprecated(form: form, formAnswers: formAnswers);
 
     await doc.reference.update({
       'answers': formAnswers.map((answer) => answer.toJson()).toList(),
@@ -306,7 +306,11 @@ class FormRepository {
     DocumentReference<FirestoreForm> docRef,
     DateTime newOpenUntil,
   ) async {
-    await docRef.update({'openUntil': newOpenUntil});
+    if (newOpenUntil.isAfter(DateTime.now())) {
+      await docRef.update({'openUntil': newOpenUntil, 'isClosed': false});
+    } else {
+      await docRef.update({'openUntil': newOpenUntil});
+    }
   }
 
   static Future<String?> getFillerImageUrl(String formId, int fillerId) async {
