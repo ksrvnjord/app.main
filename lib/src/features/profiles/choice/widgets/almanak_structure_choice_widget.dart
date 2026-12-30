@@ -13,6 +13,7 @@ class AlmanakStructureChoiceWidget extends ConsumerWidget {
     this.imagePath,
     this.imageWidget,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
   }) : assert(imagePath != null || imageWidget != null,
             'Either imagePath or imageWidget must be provided');
 
@@ -21,6 +22,7 @@ class AlmanakStructureChoiceWidget extends ConsumerWidget {
   final String? imagePath;
   final Widget? imageWidget;
   final BoxFit fit;
+  final Alignment alignment;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,6 +61,7 @@ class AlmanakStructureChoiceWidget extends ConsumerWidget {
                       height: imageHeight,
                       fit: fit,
                       isAntiAlias: true,
+                      alignment: alignment,
                     ),
             ),
             Positioned.fill(
