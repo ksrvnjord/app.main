@@ -26,6 +26,7 @@ class AlmanakPage extends ConsumerWidget {
               title: "Bestuur",
               imagePath:
                   'assets/images/bestuur.jpg', // This is a saveguard, because we get it from the cloud
+              alignment: Alignment(0, -0.55),
             ),
           ),
           [
